@@ -1,6 +1,8 @@
 project:
   type: book
   output-dir: docs
+  resources:
+    - social-preview.jpg
 
 book:
   title: "R Avanzado"
@@ -10,7 +12,15 @@ book:
     Traducción al español de "Advanced R" de Hadley Wickham. Profundiza en el
     lenguaje R, dominando programación funcional, orientada a objetos,
     metaprogramación, rendimiento y más.
-  open-graph: true
+  image: social-preview.jpg
+  image-alt: "Portada de R Avanzado junto al título y la descripción de la traducción al español."
+  open-graph:
+    image: social-preview.jpg
+    image-alt: "Portada de R Avanzado junto al título y la descripción de la traducción al español."
+  twitter-card:
+    card-style: summary_large_image
+    image: social-preview.jpg
+    image-alt: "Portada de R Avanzado junto al título y la descripción de la traducción al español."
 
   page-footer:
     left: |
