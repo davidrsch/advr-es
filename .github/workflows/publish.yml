@@ -1,18 +1,33 @@
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   push:
     branches: main
+  schedule:
+    - cron: "0 23 * * *"
 
 name: Quarto Publish
 
+permissions:
+  contents: read
+
 jobs:
-  build-deploy:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Disable renv for this workflow
+        run: |
+          if [ -f .Rprofile ]; then
+            mv .Rprofile .Rprofile.ci-disabled
+          fi
 
       - name: Install OS packages
         run: |
@@ -20,25 +35,39 @@ jobs:
           sudo apt-get install -y --fix-missing libgdal-dev libgeos-dev libproj-dev
 
       - name: Set up Quarto
-        uses: quarto-dev/quarto-actions/setup@v2
-
-      - name: Install tinytext
-        run: |
-          quarto install tinytex
+        uses: quarto-dev/quarto-actions/setup@v2.2.0
+        with:
+          tinytex: true
 
       - name: Install R
-        uses: r-lib/actions/setup-r@v2
+        uses: r-lib/actions/setup-r@v2.14.0
         with:
-          r-version: '4.4.0'
+          r-version: release
+          use-public-rspm: true
 
-      - name: Install R Dependencies
-        uses: r-lib/actions/setup-renv@v2
-        with:
-          cache-version: 1
+      - name: Install R dependencies
+        uses: r-lib/actions/setup-r-dependencies@v2.14.0
 
-      - name: Render and Publish
-        uses: quarto-dev/quarto-actions/publish@v2
+      - name: Render book
+        run: quarto render
+
+      - name: Upload website artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
+        uses: actions/upload-pages-artifact@v5.0.0
         with:
-          target: gh-pages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          path: docs
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
